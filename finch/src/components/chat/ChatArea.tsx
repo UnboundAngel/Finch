@@ -20,6 +20,7 @@ interface ChatAreaProps {
   isPinkMode?: boolean;
   researchEvents: any[];
   voiceStatus: 'idle' | 'recording' | 'transcribing';
+  profileName?: string;
 }
 
 export const ChatArea = memo(({ 
@@ -32,7 +33,8 @@ export const ChatArea = memo(({
   isIncognito, 
   hasCustomBg, 
   isPinkMode,
-  voiceStatus 
+  voiceStatus,
+  profileName = 'Atticus'
 }: ChatAreaProps) => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -45,8 +47,13 @@ export const ChatArea = memo(({
   }, [messages, isThinking]);
 
   return (
-    <div className="flex-1 overflow-y-auto pt-20 pb-8 px-4 scrollbar-hide">
-      <div className="max-w-3xl mx-auto min-h-full flex flex-col">
+    <div className="flex-1 overflow-y-auto pt-20 pb-8 px-4 no-scrollbar relative">
+      <style>{`
+        .chat-scroll-mask {
+          mask-image: linear-gradient(to bottom, transparent, black 80px, black calc(100% - 40px), transparent);
+        }
+      `}</style>
+      <div className="max-w-3xl mx-auto min-h-full flex flex-col chat-scroll-mask">
         <div className="flex-1 space-y-6">
           {messages.length === 0 && (
             isIncognito ? (
@@ -82,11 +89,13 @@ export const ChatArea = memo(({
               </div>
             ) : (
               <div className="flex flex-col items-center justify-center py-16 space-y-10">
-                <div className="flex flex-col items-center space-y-4">
-                  <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center">
+                  <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center mb-2">
                     <Sparkles className="h-6 w-6 text-primary" />
                   </div>
-                  <h2 className="text-xl font-medium tracking-tight text-center">How can I help you today?</h2>
+                  <h2 className="text-4xl font-serif tracking-tight text-center flex items-center gap-2">
+                    {profileName.split(' ')[0]} <span className="opacity-70">returns!</span>
+                  </h2>
+                  <p className="text-muted-foreground text-sm font-medium opacity-60">How can I help you today?</p>
                 </div>
                 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 w-full max-w-2xl mx-auto px-4 h-full min-h-[140px]">

@@ -82,6 +82,8 @@ export const ChatInput = ({
   // Mic Data
   const [audioDevices, setAudioDevices] = useState<string[]>([]);
   const [selectedDevice, setSelectedDevice] = useState<string>('Default');
+  const [isHoldToRecord, setIsHoldToRecord] = useState(false);
+  const [isMicHovered, setIsMicHovered] = useState(false);
 
   useEffect(() => {
     const loadConfig = async () => {
@@ -169,6 +171,15 @@ export const ChatInput = ({
   };
 
   const handleMicClick = () => {
+    if (isThinking) {
+      onStop?.();
+      return;
+    }
+    if (input.trim()) {
+      handleSend();
+      return;
+    }
+
     if (!isMicEnabled) {
       setIsMarketplaceOpen(true);
     } else {
@@ -411,83 +422,115 @@ export const ChatInput = ({
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <div className="inline-flex relative">
+                <div className="inline-flex relative" onMouseEnter={() => { fetchDevices(); setIsMicMenuOpen(true); }} onMouseLeave={() => setIsMicMenuOpen(false)}>
                   <DropdownMenu open={isMicMenuOpen} onOpenChange={setIsMicMenuOpen}>
                     <div className="inline-flex relative">
                       <Button
-                        variant="ghost"
                         size="icon"
                         className={cn(
-                          "h-8 w-8 rounded-lg transition-all relative overflow-hidden",
-                          !isMicEnabled 
-                            ? "text-destructive hover:bg-destructive/10" 
-                            : (isListening ? "text-emerald-500 bg-emerald-500/10 hover:bg-emerald-500/20" : "text-muted-foreground hover:text-foreground hover:bg-muted/50")
+                          "h-8 w-8 rounded-lg transition-all shadow-sm",
+                          isThinking 
+                            ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90' 
+                            : (input.trim() ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-muted text-muted-foreground hover:bg-muted/80')
                         )}
-                        onClick={handleMicClick}
-                        onContextMenu={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          if (isMicEnabled) {
-                            fetchDevices();
-                            setIsMicMenuOpen(true);
+                        onClick={() => {
+                          if (!isHoldToRecord) handleMicClick();
+                        }}
+                        onMouseDown={() => {
+                          if (isHoldToRecord && !isThinking && !input.trim() && isMicEnabled) {
+                            startRecording();
+                            setIsListening?.(true);
+                          }
+                        }}
+                        onMouseUp={() => {
+                          if (isHoldToRecord && isListening) {
+                            stopRecording();
+                            setIsListening?.(false);
+                          }
+                        }}
+                        onMouseLeave={() => {
+                          if (isHoldToRecord && isListening) {
+                            stopRecording();
+                            setIsListening?.(false);
                           }
                         }}
                       >
-                        {isMicEnabled ? (
-                          <Mic className={cn("h-4 w-4", isListening && "animate-pulse")} />
+                        {isThinking ? (
+                          <Square className="h-4 w-4 fill-current animate-in zoom-in-50 duration-200" />
+                        ) : input.trim() ? (
+                          <Send className="h-4 w-4 animate-in slide-in-from-bottom-2 duration-200" />
                         ) : (
-                          <MicOff className="h-4 w-4" />
+                          <Mic className={cn("h-4 w-4", isListening && "animate-pulse")} />
                         )}
                       </Button>
                       <DropdownMenuTrigger className="absolute inset-0 opacity-0 pointer-events-none" />
                     </div>
                     
-                    <DropdownMenuContent align="end" side="top" sideOffset={8} className="w-64 bg-background/80 backdrop-blur-xl border-white/10 rounded-xl p-1 shadow-2xl">
-                      <DropdownMenuGroup>
-                        <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground px-2 py-1.5">
-                          Microphone Input
-                        </DropdownMenuLabel>
-                        <DropdownMenuRadioGroup value={selectedDevice} onValueChange={async (val) => {
-                          try {
-                            await invoke('set_audio_device', { name: val });
-                            setSelectedDevice(val);
-                            toast.success(`Microphone set to ${val}`);
-                          } catch (e: any) {
-                            toast.error(e.toString());
-                          }
-                        }}>
-                          {audioDevices.length > 0 ? (
-                            audioDevices.map((device) => (
-                              <DropdownMenuRadioItem 
-                                key={device} 
-                                value={device}
-                                className="text-xs rounded-lg gap-2 cursor-pointer"
-                              >
-                                <Headphones className="h-3.5 w-3.5" />
-                                <span className="truncate">{device}</span>
-                              </DropdownMenuRadioItem>
-                            ))
-                          ) : (
-                            <div className="text-[10px] text-muted-foreground px-2 py-2 italic text-center">
-                              No devices found
+                    <DropdownMenuContent 
+                      align="end" 
+                      side="top" 
+                      sideOffset={8} 
+                      className="w-64 bg-background/95 backdrop-blur-2xl border-white/10 rounded-2xl p-2 shadow-2xl animate-in fade-in zoom-in-95 duration-200"
+                    >
+                      <DropdownMenuGroup className="space-y-2">
+                        <DropdownMenuLabel className="text-[10px] uppercase tracking-widest text-muted-foreground px-2 py-1 flex items-center justify-between">
+                          Microphone Settings
+                          {isListening && (
+                            <div className="flex gap-0.5 items-end h-2">
+                              {[1, 2, 3, 2, 1].map((h, i) => (
+                                <div key={i} className="w-0.5 bg-emerald-500 animate-pulse" style={{ height: `${h * 4}px` }} />
+                              ))}
                             </div>
                           )}
-                        </DropdownMenuRadioGroup>
+                        </DropdownMenuLabel>
+                        
+                        <div className="px-2 py-1.5 flex items-center justify-between bg-muted/30 rounded-xl">
+                          <span className="text-xs font-medium">Hold to record</span>
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            className={cn("h-6 w-10 p-0 rounded-full bg-muted border-none", isHoldToRecord && "bg-primary text-primary-foreground")}
+                            onClick={() => setIsHoldToRecord(!isHoldToRecord)}
+                          >
+                            <div className={cn("h-4 w-4 rounded-full bg-white transition-transform", isHoldToRecord ? "translate-x-2" : "-translate-x-2")} />
+                          </Button>
+                        </div>
+
+                        <DropdownMenuSeparator className="opacity-30" />
+
+                        <div className="space-y-1">
+                          <span className="text-[10px] text-muted-foreground px-2 font-semibold">DEVICE</span>
+                          <DropdownMenuRadioGroup value={selectedDevice} onValueChange={async (val) => {
+                            try {
+                              await invoke('set_audio_device', { name: val });
+                              setSelectedDevice(val);
+                              toast.success(`Input: ${val}`);
+                            } catch (e: any) {
+                              toast.error(e.toString());
+                            }
+                          }}>
+                            {audioDevices.length > 0 ? (
+                              audioDevices.map((device) => (
+                                <DropdownMenuRadioItem 
+                                  key={device} 
+                                  value={device}
+                                  className="text-xs rounded-lg gap-2 cursor-pointer focus:bg-primary/10"
+                                >
+                                  <Headphones className="h-3.5 w-3.5 opacity-60" />
+                                  <span className="truncate">{device}</span>
+                                </DropdownMenuRadioItem>
+                              ))
+                            ) : (
+                              <div className="text-[10px] text-muted-foreground px-2 py-2 italic text-center">
+                                No devices found
+                              </div>
+                            )}
+                          </DropdownMenuRadioGroup>
+                        </div>
                       </DropdownMenuGroup>
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </div>
-                <Button
-                  size="icon"
-                  className={`h-8 w-8 rounded-lg transition-all ${isThinking
-                      ? 'bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90'
-                      : (input.trim() ? 'bg-primary text-primary-foreground shadow-sm hover:bg-primary/90' : 'bg-muted text-muted-foreground cursor-not-allowed')
-                    }`}
-                  disabled={!isThinking && !input.trim()}
-                  onClick={() => isThinking ? onStop?.() : handleSend()}
-                >
-                  {isThinking ? <Square className="h-4 w-4 fill-current" /> : <Send className="h-4 w-4" />}
-                </Button>
               </div>
             </div>
           </div>

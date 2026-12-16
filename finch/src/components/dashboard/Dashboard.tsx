@@ -878,6 +878,7 @@ export function Dashboard() {
                           hasCustomBg={hasCustomBgValue}
                           isPinkMode={showPinkMode}
                           voiceStatus={voiceStatus}
+                          profileName={profileName}
                         />
 
                         {/* Input Area */}

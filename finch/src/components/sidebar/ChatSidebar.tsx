@@ -12,6 +12,8 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarRail,
+  useSidebar,
 } from '@/components/ui/sidebar';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,6 +27,8 @@ import {
   Search,
   Pin,
   Trash2,
+  ChevronLeft,
+  GripVertical,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -32,6 +36,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  TooltipProvider,
+} from '@/components/ui/tooltip';
 import { toast } from 'sonner';
 import { Message, ChatSession } from '../../types/chat';
 import { getChatIcon } from '../../lib/chatHelpers';
@@ -97,6 +107,7 @@ export const ChatSidebar = ({
   contrast,
   isPinkMode,
 }: ChatSidebarProps) => {
+  const { toggleSidebar, state } = useSidebar();
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
 
   const isAiNamed = (title: string) => {
@@ -105,11 +116,24 @@ export const ChatSidebar = ({
   };
 
   return (
-    <Sidebar className={cn(
-      "!absolute !inset-y-0 !h-full border-none",
-      (!isPinkMode && contrast === 'light') ? "bg-[#161616]" : "bg-transparent",
-      className
-    )}>
+    <Sidebar 
+      variant="floating"
+      collapsible="offcanvas"
+      className={cn(
+        "border-none transition-all duration-300 ease-in-out z-40 group/sidebar",
+        (!isPinkMode && contrast === 'light') ? "bg-[#1A1A1A] text-white" : "bg-white text-black",
+        className
+      )}
+    >
+      <style>{`
+        .sidebar-scroll-fade {
+          mask-image: linear-gradient(to bottom, transparent, black 40px, black calc(100% - 40px), transparent);
+        }
+        .sidebar-rail-handle:hover .sidebar-edge-btn {
+          opacity: 1;
+          transform: translateY(-50%) scale(1);
+        }
+      `}</style>
       <SidebarHeader className="p-4 select-none">
         <div className="no-drag">
           <Button
@@ -134,7 +158,7 @@ export const ChatSidebar = ({
           </div>
         </div>
       </SidebarHeader>
-      <SidebarContent>
+      <SidebarContent className="sidebar-scroll-fade no-scrollbar">
         {(() => {
           const filteredChats = recentChats.filter(chat => {
             if (!debouncedSearchQuery.trim()) return true;
@@ -266,7 +290,7 @@ export const ChatSidebar = ({
         })()}
       </SidebarContent>
 
-      <SidebarFooter className="p-4">
+      <SidebarFooter className="p-4 border-t border-muted-foreground/10">
         <DropdownMenu>
           <DropdownMenuTrigger className={buttonVariants({ variant: "ghost", className: "w-full justify-start gap-3 h-12 px-2 rounded-xl hover:bg-muted/50 transition-colors" })}>
             <Avatar className="h-8 w-8 rounded-lg border border-muted-foreground/20">
@@ -303,6 +327,36 @@ export const ChatSidebar = ({
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarFooter>
+
+      {/* Custom Edge Controller */}
+      <TooltipProvider delayDuration={400}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div className="sidebar-rail-handle absolute right-[-8px] top-0 bottom-0 w-4 z-50 cursor-col-resize group/rail">
+              <div 
+                className="sidebar-edge-btn absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-5 h-10 bg-muted border border-muted-foreground/20 rounded-full flex items-center justify-center opacity-0 scale-90 transition-all duration-200 hover:bg-accent hover:border-primary/50 cursor-pointer shadow-md"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleSidebar();
+                }}
+              >
+                <ChevronLeft className={cn("h-3 w-3 text-muted-foreground transition-transform duration-300", state === "collapsed" && "rotate-180")} />
+              </div>
+              <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[1px] bg-muted-foreground/10 group-hover/rail:bg-primary/30 transition-colors" />
+            </div>
+          </TooltipTrigger>
+          <TooltipContent side="right" className="bg-popover/90 backdrop-blur-md border-white/10 px-3 py-2 shadow-2xl">
+            <div className="flex flex-col gap-1">
+              <span className="text-xs font-semibold flex items-center justify-between gap-4">
+                Click to collapse <span className="opacity-50 font-mono text-[10px]">Ctrl+B</span>
+              </span>
+              <span className="text-[10px] text-muted-foreground">Drag to resize</span>
+            </div>
+          </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+
+      <SidebarRail className="opacity-0 pointer-events-none" />
     </Sidebar>
   );
 };
